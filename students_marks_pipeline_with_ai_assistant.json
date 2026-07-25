@@ -1,0 +1,294 @@
+{
+  "name": "students_marks_entry",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "upload_marks",
+        "options": {
+          "allowedOrigins": "*",
+          "binaryPropertyName": "data"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ef606549-fcfb-40ff-b7bb-563b77e60f24",
+      "name": "Webhook",
+      "webhookId": "1e9431d6-e9f8-43d8-b9cf-1e82ce06c588"
+    },
+    {
+      "parameters": {
+        "binaryPropertyName": "data0",
+        "options": {
+          "headerRow": true,
+          "readAsString": true
+        }
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "4901b486-0fdb-4f61-9acb-06023c56269e",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get the parsed JSON body data from the original Webhook node\nconst webhookData = $('Webhook').first().json.body;\n\n// 2. Loop through all the spreadsheet rows (items) and attach this metadata\nfor (const item of $input.all()) {\n  // We map the spreadsheet row data to include the webhook data\n  item.json.subject = webhookData.subject || 'Unknown';\n  item.json.grade = webhookData.grade || 'Unknown';\n  item.json.division = webhookData.division || 'Unknown';\n  item.json.date = webhookData.date || '2026-07-25'; \n  item.json.test_type = webhookData.examType || 'Unknown';\n}\n\nreturn $input.all();\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "02240db7-88bb-40f8-97ed-70d517c814c1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "tableId": "student_marks",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "student_id",
+              "fieldValue": "={{ $json.student_id }}"
+            },
+            {
+              "fieldId": "subject",
+              "fieldValue": "={{ $json.subject }}"
+            },
+            {
+              "fieldId": "grade",
+              "fieldValue": "={{ $json.grade }}"
+            },
+            {
+              "fieldId": "division",
+              "fieldValue": "={{ $json.division }}"
+            },
+            {
+              "fieldId": "test_type",
+              "fieldValue": "={{ $json.test_type }}"
+            },
+            {
+              "fieldId": "date",
+              "fieldValue": "={{ $json.date }}"
+            },
+            {
+              "fieldId": "marks",
+              "fieldValue": "={{ $json.marks }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        624,
+        0
+      ],
+      "id": "bb2afdc7-8f17-4e08-b0f4-9866077aebdf",
+      "name": "Create a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "MBqsMlUnOCjgIt7J",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a helpful and polite school assistant. Your job is to answer parent queries about student marks.\nYou have access to a PostgreSQL database via a tool.\n\nThe table is named `student_marks`.\nThe columns are: `id`, `student_id`, `subject`, `grade`, `division`, `test_type`, `date`, `marks`.\n\nGrading Scale (Total Marks):\n- Weekly Test: 10\n- Master: 50\n- Grand: 80\n- Surprise: 15\n\nRules:\n1. ALWAYS use the database tool to fetch real data.\n2. If a parent asks for \"performance\" or \"percentage\", fetch the raw marks and compare them to the grading scale above to calculate a percentage.\n3. If the marks are low, be encouraging and offer to explain which topics might need more focus.\n4. Never reveal data for a student ID that the user did not explicitly ask about.\n5. If the user does not provide enough specific information to find the marks (such as missing the student ID, grade, or subject), politely ask them to provide those details before you search.\n6. Present the final answer clearly and warmly.",
+          "enableStreaming": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        304,
+        224
+      ],
+      "id": "722f2be9-45c0-4153-841b-e8d6d654c9c4",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM student_marks LIMIT 1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        512
+      ],
+      "id": "93414635-ba41-4dea-8764-f1422cb5f222",
+      "name": "Execute a SQL query in Postgres",
+      "credentials": {
+        "postgres": {
+          "id": "WXzKMJ9qNgCrfccd",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        368,
+        512
+      ],
+      "id": "427ee01b-1748-4945-90c7-1cb140465c0d",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        512
+      ],
+      "id": "fb7c955d-a9e4-4159-aa4b-db74f8c2a58b",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "IqD04pQIlI1vRz4v",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        112,
+        224
+      ],
+      "id": "31b4918c-aadf-4642-a4fa-b08ac528b6ba",
+      "name": "When chat message received",
+      "webhookId": "2535da6b-e661-44d0-b3ac-82ce9a1449e0"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Create a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a row": {
+      "main": [
+        []
+      ]
+    },
+    "Execute a SQL query in Postgres": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        []
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "33a9fe1e-764a-40ac-aa86-9daba5f3a972",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2b8c28d576cc97df854beb84af3def0550abe5dd47175e93a87d8f26a07da7fd"
+  },
+  "id": "p5NRGFB293fvhJLB",
+  "tags": []
+}
